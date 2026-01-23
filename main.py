@@ -6,6 +6,7 @@ from map import GameMap
 from player import Player
 from hand_gesture import HandGestureController
 from items import ItemManager
+from dragons import DragonManager
 from game_state import MENU, PLAYING, GAME_OVER, Timer, GameOverScreen, StartScreen
 from settings import GAME_DURATION
 
@@ -23,16 +24,17 @@ def init_game():
     game_map = GameMap()
     player = Player(game_map)
     item_manager = ItemManager(game_map, exclude_positions=[(player.col, player.row)])
+    dragon_manager = DragonManager(game_map)
     timer = Timer(GAME_DURATION)
     timer.start()
-    return game_map, player, item_manager, timer
+    return game_map, player, item_manager, dragon_manager, timer
 
 # Initialize display with a temporary size first (required before loading images)
 screen = pygame.display.set_mode((800, 600))
 pygame.display.set_caption("Hand_Maze_Game")
 
 # Now initialize game objects (which will load images)
-game_map, player, item_manager, timer = init_game()
+game_map, player, item_manager, dragon_manager, timer = init_game()
 
 # Resize display to match game map size (only if different)
 if screen.get_size() != (game_map.width, game_map.height):
@@ -74,7 +76,7 @@ try:
                 action = start_screen.handle_event(event, mouse_pos)
                 if action == "start_game":
                     # Start the game
-                    game_map, player, item_manager, timer = init_game()
+                    game_map, player, item_manager, dragon_manager, timer = init_game()
                     game_state = PLAYING
                     last_direction = None
             
@@ -83,7 +85,7 @@ try:
                 action = game_over_screen.handle_event(event, mouse_pos)
                 if action == "restart":
                     # Reset game
-                    game_map, player, item_manager, timer = init_game()
+                    game_map, player, item_manager, dragon_manager, timer = init_game()
                     game_state = PLAYING
                     last_direction = None
                 elif action == "quit":
@@ -115,9 +117,15 @@ try:
             # Update items and check collisions
             item_manager.update(player.x, player.y, player.radius)
 
+            # Update dragons and check collisions (player hit => game over)
+            player_hit_by_dragon = dragon_manager.update(dt, player, item_manager)
+            if player_hit_by_dragon:
+                game_state = GAME_OVER
+
             # Draw everything
             game_map.draw(screen)
             item_manager.draw(screen)  # Draw items before player so player appears on top
+            dragon_manager.draw(screen)
             player.draw(screen)
             
             # Draw timer
@@ -132,6 +140,7 @@ try:
             # Draw game in background (frozen)
             game_map.draw(screen)
             item_manager.draw(screen)
+            dragon_manager.draw(screen)
             player.draw(screen)
             
             # Draw game over screen
